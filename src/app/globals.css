@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Light Theme Tokens */
+  --bg-canvas: 244 246 250;
+  --bg-surface: 255 255 255;
+  --bg-elevated: 249 250 253;
+  --bg-subtle: 237 241 247;
+  --border-default: 222 228 238;
+  --border-strong: 196 205 220;
+  --text-primary: 15 23 42;
+  --text-secondary: 71 85 105;
+  --text-muted: 100 116 139;
+  --accent: 79 70 229;
+  --accent-hover: 67 56 202;
+  --profit: 5 150 105;
+  --loss: 225 29 72;
+  --warn: 217 119 6;
+}
+
+.dark {
+  /* High-Contrast Dark Fintech Tokens */
+  --bg-canvas: 9 11 17;
+  --bg-surface: 16 19 28;
+  --bg-elevated: 22 27 39;
+  --bg-subtle: 30 36 52;
+  --border-default: 36 44 62;
+  --border-strong: 56 68 94;
+  --text-primary: 241 245 249;
+  --text-secondary: 160 174 196;
+  --text-muted: 112 128 153;
+  --accent: 99 102 241;
+  --accent-hover: 129 140 248;
+  --profit: 16 185 129;
+  --loss: 244 63 94;
+  --warn: 245 158 11;
+}
+
+* {
+  box-sizing: border-box;
+  border-color: rgb(var(--border-default));
+}
+
+html,
+body {
+  height: 100%;
+  background-color: rgb(var(--bg-canvas));
+  color: rgb(var(--text-primary));
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refined scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--border-strong) / 0.55);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--border-strong) / 0.85);
+}
+
+/* Glass / panel helpers */
+@layer components {
+  .card {
+    @apply bg-surface border border-border rounded-2xl shadow-card;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-elevated border border-border px-4 py-2.5 text-sm font-medium text-ink transition-all hover:bg-subtle hover:border-border-strong active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink;
+  }
+  .input-field {
+    @apply w-full rounded-xl bg-elevated border border-border px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none transition-all focus:border-accent focus:ring-2 focus:ring-accent/20;
+  }
+  .label-text {
+    @apply block text-xs font-medium text-ink-secondary mb-1.5;
+  }
+}
+
+/* Subtle grid texture for auth hero */
+.bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgb(99 102 241 / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(99 102 241 / 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+}

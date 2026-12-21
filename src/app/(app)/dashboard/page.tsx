@@ -39,6 +39,7 @@ import {
 } from "@/lib/format";
 import { PnLCalendar } from "@/components/dashboard/pnl-calendar";
 import { NewsBanner } from "@/components/dashboard/news-banner";
+import { LiveKillzoneWidget } from "@/components/dashboard/live-killzone-widget";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export default function DashboardPage() {
@@ -149,6 +150,9 @@ export default function DashboardPage() {
 
       {/* Forex Factory Red-Folder News Warning Banner */}
       <NewsBanner />
+
+      {/* Real-Time IST Killzone Clock, Daily Target & Loss-Cooldown Widget */}
+      <LiveKillzoneWidget compact />
 
       {/* Guardrail Banner */}
       {alerts.length > 0 && (

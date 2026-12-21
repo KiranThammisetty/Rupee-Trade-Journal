@@ -13,6 +13,7 @@ import {
   Wallet,
   Settings,
   Newspaper,
+  Radio,
   Plus,
   Search,
   Calculator,
@@ -44,6 +45,7 @@ import {
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/live", label: "Live Desk", icon: Radio },
   { href: "/trades", label: "Tradebook", icon: ListOrdered },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/news", label: "News (FF)", icon: Newspaper },

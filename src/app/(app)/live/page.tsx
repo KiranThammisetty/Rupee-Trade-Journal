@@ -15,6 +15,8 @@ const CHART_PAIRS = [
   { label: "EUR/USD", tv: "FX:EURUSD" },
   { label: "GBP/USD", tv: "FX:GBPUSD" },
   { label: "USD/JPY", tv: "FX:USDJPY" },
+  { label: "AUD/USD", tv: "FX:AUDUSD" },
+  { label: "USD/CAD", tv: "FX:USDCAD" },
   { label: "XAU/USD", tv: "OANDA:XAUUSD" },
   { label: "AUD/CAD", tv: "FX:AUDCAD" },
   { label: "CHF/JPY", tv: "FX:CHFJPY" },
@@ -78,6 +80,15 @@ export default function LiveDeskPage() {
   const { events } = useNewsGuardian();
 
   const [selectedPair, setSelectedPair] = useState(CHART_PAIRS[0]);
+
+  // Honor ?pair=EUR/USD when jumping from the Dashboard Live Market Scanner
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("pair");
+    if (!param) return;
+    const match = CHART_PAIRS.find((p) => p.label.toUpperCase() === param.toUpperCase());
+    if (match) setSelectedPair(match);
+  }, []);
   const [stake, setStake] = useState(String(activeBaseStake || 100));
   const [payoutPct, setPayoutPct] = useState("85");
   const [concepts, setConcepts] = useState<SMCConcept[]>(["IFVG", "Trap"]);

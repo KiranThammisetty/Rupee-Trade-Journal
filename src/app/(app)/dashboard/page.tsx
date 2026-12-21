@@ -40,6 +40,7 @@ import {
 import { PnLCalendar } from "@/components/dashboard/pnl-calendar";
 import { NewsBanner } from "@/components/dashboard/news-banner";
 import { LiveKillzoneWidget } from "@/components/dashboard/live-killzone-widget";
+import { LiveMarketScanner } from "@/components/dashboard/live-market-scanner";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export default function DashboardPage() {
@@ -153,6 +154,9 @@ export default function DashboardPage() {
 
       {/* Real-Time IST Killzone Clock, Daily Target & Loss-Cooldown Widget */}
       <LiveKillzoneWidget compact />
+
+      {/* Live Forex & SMC Best-Market Scanner */}
+      <LiveMarketScanner />
 
       {/* Guardrail Banner */}
       {alerts.length > 0 && (

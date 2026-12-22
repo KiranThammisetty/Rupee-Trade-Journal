@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertOctagon, ArrowRight, CheckCircle2, MinusCircle, XCircle, Zap } from "lucide-react";
 import { LiveKillzoneWidget } from "@/components/dashboard/live-killzone-widget";
-import { MultiAgentDesk } from "@/components/live/multi-agent-desk";
 import { useTrading } from "@/context/trading-context";
 import { useAuth } from "@/context/auth-context";
 import { useNewsGuardian } from "@/components/layout/news-guardian";
@@ -184,16 +183,6 @@ export default function LiveDeskPage() {
 
       {/* Real-Time IST Clock + Target + Cooldown */}
       <LiveKillzoneWidget />
-
-      {/* 5-Agent Real-Time IBT Signal Desk (UP / DOWN / WAIT + Push Alerts) */}
-      <MultiAgentDesk
-        onSelectPair={(pairLabel) => {
-          const match = CHART_PAIRS.find(
-            (p) => p.label.toUpperCase() === pairLabel.toUpperCase()
-          );
-          if (match) setSelectedPair(match);
-        }}
-      />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         {/* Live TradingView Chart */}

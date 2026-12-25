@@ -30,16 +30,21 @@ export function NewsBanner() {
         );
         if (todayHigh.length === 0) return;
 
-        // Prioritize High impact or closest upcoming/recent event within 30 min
+        // Only show upcoming events OR events released within the last 20 min
+        // Never keep warning about news that finished hours ago!
         const upcoming =
           todayHigh.find(
-            (e) => e.impact === "High" && e.timestampMs >= now - 30 * 60_000
+            (e) => e.impact === "High" && e.timestampMs >= now - 20 * 60_000
           ) ??
-          todayHigh.find((e) => e.timestampMs >= now - 30 * 60_000) ??
-          todayHigh[0];
+          todayHigh.find((e) => e.timestampMs >= now - 20 * 60_000);
+
+        if (!upcoming) {
+          setNextRed(null);
+          return;
+        }
         setNextRed({
           event: upcoming,
-          count: todayHigh.length,
+          count: todayHigh.filter((e) => e.timestampMs >= now - 20 * 60_000).length,
           diffMs: upcoming.timestampMs - now,
         });
       } catch {
@@ -71,8 +76,14 @@ export function NewsBanner() {
           />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-loss">
-                {isImminent ? "Red Folder Blackout" : "High-Impact News Today"}
+              <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                nextRed.event.impact === "High"
+                  ? "bg-rose-500/20 text-loss"
+                  : "bg-amber-500/20 text-amber-400"
+              }`}>
+                {isImminent
+                  ? `${nextRed.event.impact.toUpperCase()} BLACKOUT`
+                  : `${nextRed.event.impact.toUpperCase()}-IMPACT NEWS`}
               </span>
               <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">
                 {nextRed.event.country}

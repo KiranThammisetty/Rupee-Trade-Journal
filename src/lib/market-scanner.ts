@@ -1,6 +1,6 @@
 export type TrendDirection = "Bullish" | "Bearish" | "Ranging";
-export type MarketVerdict = "BEST PICK" | "GOOD" | "WAIT" | "AVOID";
-export type PairNewsRisk = "CLEAR" | "MEDIUM" | "HIGH";
+export type MarketVerdict = "BEST PICK" | "GOOD" | "WAIT" | "AVOID" | "HOLIDAY";
+export type PairNewsRisk = "CLEAR" | "MEDIUM" | "HIGH" | "HOLIDAY";
 
 export interface ScannedPair {
   pair: string; // e.g. "EUR/USD"
@@ -17,6 +17,7 @@ export interface ScannedPair {
   signals: string[]; // ["FVG", "BOS", "Clean Candles", "London/NY KZ", etc.]
   newsRisk: PairNewsRisk;
   newsNote?: string;
+  isStale?: boolean;
   bestFor: string; // e.g. "Calls / UP (1m–5m)" or "Avoid — Choppy"
   updatedAt: string;
 }
@@ -24,6 +25,7 @@ export interface ScannedPair {
 export interface MarketScanResponse {
   source: "live" | "partial" | "fallback";
   marketOpen: boolean;
+  holidayCurrencies?: string[];
   killzoneLabel: string;
   updatedAt: string;
   message?: string;
@@ -62,6 +64,10 @@ export interface OHLC {
 export function isForexMarketOpen(now = new Date()): boolean {
   const day = now.getUTCDay(); // 0=Sun, 6=Sat
   const hour = now.getUTCHours();
+  const month = now.getUTCMonth() + 1;
+  const date = now.getUTCDate();
+  // Global fixed Forex holidays (Christmas Day & New Year's Day)
+  if ((month === 12 && date === 25) || (month === 1 && date === 1)) return false;
   // Closed from Friday 22:00 UTC to Sunday 21:00 UTC
   if (day === 6) return false;
   if (day === 5 && hour >= 22) return false;
@@ -113,8 +119,9 @@ export function analyzePairCandles(params: {
   newsNote?: string;
   preferredCurrencies: string[];
   marketOpen: boolean;
+  isStale?: boolean;
 }): ScannedPair {
-  const { spec, candles, newsRisk, newsNote, preferredCurrencies, marketOpen } = params;
+  const { spec, candles, newsRisk, newsNote, preferredCurrencies, marketOpen, isStale = false } = params;
   const valid = candles.filter(
     (c) =>
       Number.isFinite(c.open) &&
@@ -260,6 +267,10 @@ export function analyzePairCandles(params: {
   if (newsRisk === "HIGH") {
     score -= 35;
     signals.push("Red News Risk");
+  } else if (newsRisk === "HOLIDAY") {
+    score = 0;
+    signals.length = 0;
+    signals.push("Bank Holiday");
   } else if (newsRisk === "MEDIUM") {
     score -= 18;
     signals.push("Med News Risk");
@@ -268,21 +279,25 @@ export function analyzePairCandles(params: {
     signals.push("News Clear");
   }
 
-  if (!marketOpen) {
-    score = Math.min(score, 40);
+  if (!marketOpen || isStale || newsRisk === "HOLIDAY") {
+    score = 0;
+    if (isStale && !signals.includes("Stale Feed")) signals.unshift("Market Closed");
+    if (!marketOpen && !signals.includes("Bank Holiday")) signals.unshift("Holiday / Closed");
   }
 
-  score = Math.max(5, Math.min(98, Math.round(score)));
+  score = Math.max(0, Math.min(98, Math.round(score)));
 
   let verdict: MarketVerdict = "WAIT";
-  if (!marketOpen || newsRisk === "HIGH") verdict = "AVOID";
+  if (!marketOpen || isStale || newsRisk === "HOLIDAY") verdict = "HOLIDAY";
+  else if (newsRisk === "HIGH") verdict = "AVOID";
   else if (score >= 76) verdict = "BEST PICK";
   else if (score >= 62) verdict = "GOOD";
   else if (score >= 46) verdict = "WAIT";
   else verdict = "AVOID";
 
   let bestFor = "Wait for clean displacement";
-  if (!marketOpen) bestFor = "Forex closed — check OTC carefully";
+  if (!marketOpen || newsRisk === "HOLIDAY") bestFor = "Bank Holiday — Live Forex closed (avoid)";
+  else if (isStale) bestFor = "Stale feed — market closed or paused";
   else if (newsRisk === "HIGH") bestFor = "Pause — High-impact news window";
   else if (verdict === "BEST PICK" || verdict === "GOOD") {
     bestFor =
@@ -303,13 +318,14 @@ export function analyzePairCandles(params: {
     price,
     decimals: spec.decimals,
     changePct: Number(changePct.toFixed(3)),
-    trend,
+    trend: !marketOpen || isStale || newsRisk === "HOLIDAY" ? "Ranging" : trend,
     score,
     verdict,
     bodyRatio: Number(bodyRatio.toFixed(2)),
     signals: signals.slice(0, 5),
     newsRisk,
     newsNote,
+    isStale,
     bestFor,
     updatedAt: new Date().toISOString(),
   };

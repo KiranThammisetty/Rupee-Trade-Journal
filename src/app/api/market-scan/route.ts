@@ -15,6 +15,9 @@ export const dynamic = "force-dynamic";
 interface RawYahooResponse {
   chart?: {
     result?: {
+      meta?: {
+        regularMarketTime?: number;
+      };
       indicators?: {
         quote?: {
           open?: (number | null)[];
@@ -37,7 +40,9 @@ interface RawFFItem {
 // 90-second cache so dashboard refreshes stay snappy & polite
 let cache: { expiresAt: number; data: MarketScanResponse } | null = null;
 
-async function fetchYahooCandles(symbol: string): Promise<OHLC[]> {
+async function fetchYahooCandles(
+  symbol: string
+): Promise<{ candles: OHLC[]; lastTickMs: number }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 7000);
   try {
@@ -50,10 +55,13 @@ async function fetchYahooCandles(symbol: string): Promise<OHLC[]> {
       }
     );
     clearTimeout(timer);
-    if (!res.ok) return [];
+    if (!res.ok) return { candles: [], lastTickMs: 0 };
     const json = (await res.json()) as RawYahooResponse;
-    const quote = json.chart?.result?.[0]?.indicators?.quote?.[0];
-    if (!quote?.close?.length) return [];
+    const result = json.chart?.result?.[0];
+    const quote = result?.indicators?.quote?.[0];
+    const lastTickSec = result?.meta?.regularMarketTime ?? 0;
+    const lastTickMs = lastTickSec > 0 ? lastTickSec * 1000 : 0;
+    if (!quote?.close?.length) return { candles: [], lastTickMs };
 
     const out: OHLC[] = [];
     for (let i = 0; i < quote.close.length; i++) {
@@ -65,10 +73,10 @@ async function fetchYahooCandles(symbol: string): Promise<OHLC[]> {
         out.push({ open: o, high: h, low: l, close: c });
       }
     }
-    return out;
+    return { candles: out, lastTickMs };
   } catch {
     clearTimeout(timer);
-    return [];
+    return { candles: [], lastTickMs: 0 };
   }
 }
 
@@ -91,14 +99,31 @@ async function fetchActiveNewsEvents(): Promise<RawFFItem[]> {
   }
 }
 
+function getTodayHolidayCurrencies(events: RawFFItem[]): string[] {
+  const todayUTC = new Date().toISOString().slice(0, 10);
+  const set = new Set<string>();
+  for (const ev of events) {
+    const imp = String(ev.impact || "").toLowerCase();
+    const d = String(ev.date || "").slice(0, 10);
+    if (imp.includes("hol") && d === todayUTC) {
+      set.add(String(ev.country || "").toUpperCase());
+    }
+  }
+  return Array.from(set);
+}
+
 function getPairNewsRisk(
   base: string,
   quote: string,
   events: RawFFItem[],
+  holidayCurrencies: string[],
   nowMs: number
 ): { risk: PairNewsRisk; note?: string } {
-  // XAU is primarily USD-sensitive
   const relevant = new Set(base === "XAU" ? ["USD"] : [base, quote]);
+  const hitHol = holidayCurrencies.find((c) => relevant.has(c));
+  if (hitHol) {
+    return { risk: "HOLIDAY", note: `${hitHol} Bank Holiday today` };
+  }
   let worst: PairNewsRisk = "CLEAR";
   let note: string | undefined;
 
@@ -132,7 +157,7 @@ export async function GET(request: Request) {
 
   const now = new Date();
   const nowMs = now.getTime();
-  const marketOpen = isForexMarketOpen(now);
+  const baseMarketOpen = isForexMarketOpen(now);
   const kz = getKillzoneInfo(now);
 
   const [newsEvents, candleResults] = await Promise.all([
@@ -140,15 +165,31 @@ export async function GET(request: Request) {
     Promise.allSettled(SCAN_PAIRS.map((spec) => fetchYahooCandles(spec.yahoo))),
   ]);
 
+  const holidayCurrencies = getTodayHolidayCurrencies(newsEvents);
+  const majorHoliday = holidayCurrencies.length >= 3;
+  const marketOpen = baseMarketOpen && !majorHoliday;
+
   let liveCount = 0;
+  let freshCount = 0;
   const scanned: ScannedPair[] = [];
 
   for (let i = 0; i < SCAN_PAIRS.length; i++) {
     const spec = SCAN_PAIRS[i];
     const r = candleResults[i];
-    const candles = r.status === "fulfilled" ? r.value : [];
+    const { candles, lastTickMs } =
+      r.status === "fulfilled" ? r.value : { candles: [], lastTickMs: 0 };
     if (candles.length >= 25) liveCount += 1;
-    const { risk, note } = getPairNewsRisk(spec.base, spec.quote, newsEvents, nowMs);
+    // Mark stale if latest real market tick is > 30 min old (holiday / closed feed)
+    const isStale = lastTickMs > 0 && nowMs - lastTickMs > 30 * 60_000;
+    if (!isStale && candles.length >= 25) freshCount += 1;
+
+    const { risk, note } = getPairNewsRisk(
+      spec.base,
+      spec.quote,
+      newsEvents,
+      holidayCurrencies,
+      nowMs
+    );
     scanned.push(
       analyzePairCandles({
         spec,
@@ -157,23 +198,38 @@ export async function GET(request: Request) {
         newsNote: note,
         preferredCurrencies: kz.preferredCurrencies,
         marketOpen,
+        isStale,
       })
     );
   }
 
   scanned.sort((a, b) => b.score - a.score);
 
+  const holidayMsg =
+    holidayCurrencies.length > 0
+      ? `Bank Holiday today (${holidayCurrencies.join(", ")}) — live Forex markets are closed or frozen. Avoid live entries.`
+      : !baseMarketOpen
+        ? "Live Forex markets are closed today (Weekend / Global Holiday) — avoid live entries."
+        : freshCount === 0 && liveCount > 0
+          ? "Market feed is stale (no new ticks in 30+ min) — live Forex market appears closed."
+          : undefined;
+
   const payload: MarketScanResponse = {
-    source: liveCount === SCAN_PAIRS.length ? "live" : liveCount > 0 ? "partial" : "fallback",
-    marketOpen,
+    source:
+      !marketOpen || freshCount === 0
+        ? "fallback"
+        : liveCount === SCAN_PAIRS.length
+          ? "live"
+          : "partial",
+    marketOpen: marketOpen && freshCount > 0,
+    holidayCurrencies,
     killzoneLabel: kz.label,
     updatedAt: now.toISOString(),
     message:
-      liveCount === 0
+      holidayMsg ??
+      (liveCount === 0
         ? "Live candle feed temporarily unavailable. Try Refresh in a moment."
-        : !marketOpen
-          ? "Live Forex markets are closed for the weekend — review Quotex OTC carefully."
-          : undefined,
+        : undefined),
     pairs: scanned,
   };
 

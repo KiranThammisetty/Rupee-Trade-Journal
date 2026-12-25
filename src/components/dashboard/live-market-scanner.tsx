@@ -23,6 +23,7 @@ const VERDICT_STYLE: Record<MarketVerdict, string> = {
   GOOD: "border-cyan-400/50 bg-cyan-500/15 text-cyan-300",
   WAIT: "border-amber-400/40 bg-amber-500/12 text-amber-300",
   AVOID: "border-rose-400/45 bg-rose-500/15 text-rose-300",
+  HOLIDAY: "border-slate-500/50 bg-slate-500/20 text-slate-300",
 };
 
 export function LiveMarketScanner() {
@@ -100,18 +101,22 @@ export function LiveMarketScanner() {
             {data && (
               <span
                 className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                  data.source === "live"
-                    ? "border-profit/40 bg-profit/10 text-profit"
-                    : data.source === "partial"
-                      ? "border-warn/40 bg-warn/10 text-warn"
-                      : "border-loss/40 bg-loss/10 text-loss"
+                  !data.marketOpen
+                    ? "border-slate-400/50 bg-slate-500/15 text-slate-300"
+                    : data.source === "live"
+                      ? "border-profit/40 bg-profit/10 text-profit"
+                      : data.source === "partial"
+                        ? "border-warn/40 bg-warn/10 text-warn"
+                        : "border-loss/40 bg-loss/10 text-loss"
                 }`}
               >
-                {data.source === "live"
-                  ? "● Live 5m Candles"
-                  : data.source === "partial"
-                    ? "● Partial Live"
-                    : "● Feed Offline"}
+                {!data.marketOpen
+                  ? "● Market Closed / Holiday"
+                  : data.source === "live"
+                    ? "● Live 5m Candles"
+                    : data.source === "partial"
+                      ? "● Partial Live"
+                      : "● Feed Offline"}
               </span>
             )}
           </div>
@@ -149,8 +154,8 @@ export function LiveMarketScanner() {
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Hero Top Pick Card */}
-          {topPick && (
+          {/* Hero Top Pick Card — hidden when Forex market is closed/holiday! */}
+          {topPick && data?.marketOpen && (
             <div
               className={`rounded-2xl border p-4 ${
                 topPick.verdict === "BEST PICK"
@@ -373,6 +378,13 @@ export function LiveMarketScanner() {
                         {p.newsRisk === "CLEAR" ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-profit">
                             <ShieldCheck className="h-3.5 w-3.5" /> Clear
+                          </span>
+                        ) : p.newsRisk === "HOLIDAY" ? (
+                          <span
+                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-300"
+                            title={p.newsNote}
+                          >
+                            Holiday
                           </span>
                         ) : (
                           <span

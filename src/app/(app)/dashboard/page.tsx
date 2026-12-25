@@ -76,6 +76,20 @@ export default function DashboardPage() {
   const roiPct = activeCapital > 0 ? (metrics.netPnl / activeCapital) * 100 : 0;
   const wrEdge = metrics.winRate - metrics.breakEvenWinRate;
 
+  const leakStats = useMemo(() => {
+    const leaky = filteredTrades.filter(
+      (t) =>
+        (t.ruleScore ?? 100) < 50 ||
+        (t.mistakes ?? []).some((m) => m !== "None")
+    );
+    const leakedLoss = leaky.reduce((a, t) => a + t.netPnl, 0);
+    return {
+      count: leaky.length,
+      potentialNet: metrics.netPnl - leakedLoss,
+      extraKept: -leakedLoss,
+    };
+  }, [filteredTrades, metrics.netPnl]);
+
   if (filteredTrades.length === 0) {
     return (
       <div className="space-y-6">
@@ -157,6 +171,27 @@ export default function DashboardPage() {
 
       {/* Live Forex & SMC Best-Market Scanner */}
       <LiveMarketScanner />
+
+      {/* Quick "Kill Your Leaks" Profit Opportunity Card */}
+      {leakStats.count > 0 && leakStats.extraKept > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/10 via-surface to-surface px-4 py-3.5">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-profit">
+              Kill Your Leaks · Pro Insight
+            </p>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              Without <strong className="text-ink">{leakStats.count} low-discipline / mistake trade{leakStats.count === 1 ? "" : "s"}</strong>, your real profit jumps from{" "}
+              <strong className="font-mono text-ink">{formatINR(metrics.netPnl, { signed: true, decimals: 0 })}</strong>{" "}
+              →{" "}
+              <strong className="font-mono text-profit">{formatINR(leakStats.potentialNet, { signed: true, decimals: 0 })}</strong>{" "}
+              (<span className="font-mono font-semibold text-profit">+{formatINR(leakStats.extraKept, { decimals: 0 })}</span> extra kept).
+            </p>
+          </div>
+          <Link href="/review" className="btn-secondary !py-1.5 !text-xs">
+            Loss Autopsy ({metrics.losingTrades}) <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
 
       {/* Guardrail Banner */}
       {alerts.length > 0 && (
